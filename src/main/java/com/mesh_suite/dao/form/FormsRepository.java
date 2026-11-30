@@ -34,7 +34,7 @@ public interface FormsRepository extends JpaRepository<Forms, Long> {
     @Query("SELECT f.name FROM Forms f WHERE f.id = :formId")
     Optional<String> findNameByFormId(@Param("formId") Long formId);
 
-    @Query("SELECT f FROM Forms f WHERE (f.companyId IS NULL OR f.companyId = 0) AND f.isDeleted = false")
+    @Query("SELECT f FROM Forms f WHERE (f.companyId IS NULL OR f.companyId = 0) AND COALESCE(f.isDeleted, false) = false AND COALESCE(f.isTemplate, false) = false")
     Page<Forms> findUnAssignForms(Pageable pageable);
 
     @Query("SELECT f.id FROM Forms f WHERE f.publishStatus = :publishStatus AND f.companyId = :companyId")
@@ -55,7 +55,7 @@ public interface FormsRepository extends JpaRepository<Forms, Long> {
     Page<Forms> findAllById(@Param("ids") List<Long> ids, Pageable pageable);
 
 
-    @Query("SELECT f FROM Forms f WHERE (f.companyId IS NULL OR f.companyId = 0) AND f.createdOn >= :startDate AND f.isDeleted = false")
+    @Query("SELECT f FROM Forms f WHERE (f.companyId IS NULL OR f.companyId = 0) AND f.createdOn >= :startDate AND COALESCE(f.isDeleted, false) = false AND COALESCE(f.isTemplate, false) = false")
     Page<Forms> findUnAssignFormsWithTimeline(@Param("startDate") LocalDateTime startDate, Pageable pageable);
 
     List<Forms> findByIdIn(List<Long> formIds);

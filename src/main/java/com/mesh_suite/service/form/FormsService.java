@@ -16,18 +16,23 @@ import com.mesh_suite.dto.FormProjection;
 import com.mesh_suite.exception.BadRequestException;
 import com.mesh_suite.exception.FormNotFoundException;
 import com.mesh_suite.exception.ResourceNotFoundException;
+import com.mesh_suite.interceptor.TenantContext;
 import com.mesh_suite.service.notify.EmailService;
 import com.mesh_suite.service.notify.NotificationMessageService;
 import com.mesh_suite.util.FormUtils;
 import com.mesh_suite.util.TimelineFilter;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.Session;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -63,6 +68,9 @@ public class FormsService {
     @Autowired
     private EmailService emailService;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     public Long createForm(Forms form) {
         if (form.getFormSections() != null) {
             form.getFormSections().forEach(section -> {
@@ -84,6 +92,12 @@ public class FormsService {
         // Treat legacy 0 the same as null (unassigned).
         if (form.getCompanyId() != null && form.getCompanyId() == 0L) {
             form.setCompanyId(null);
+        }
+        if (form.getIsTemplate() == null) {
+            form.setIsTemplate(false);
+        }
+        if (form.getIsDeleted() == null) {
+            form.setIsDeleted(false);
         }
 
         Forms savedForm = formsRepository.save(form);
@@ -197,7 +211,11 @@ public class FormsService {
 
         // Update fields of the existing form with the values from the updated form
         existingForm.setName(updatedForm.getName());
-        existingForm.setCompanyId(updatedForm.getCompanyId());
+        Long normalizedCompanyId = updatedForm.getCompanyId();
+        if (normalizedCompanyId != null && normalizedCompanyId == 0L) {
+            normalizedCompanyId = null;
+        }
+        existingForm.setCompanyId(normalizedCompanyId);
         existingForm.setUrl(updatedForm.getUrl());
         existingForm.setDescription(updatedForm.getDescription());
         existingForm.setServiceCategory(updatedForm.getServiceCategory());
@@ -205,8 +223,12 @@ public class FormsService {
         existingForm.setUserMandatory(updatedForm.getUserMandatory());
         existingForm.setDeadline(updatedForm.getDeadline());
         existingForm.setPublishStatus(updatedForm.getPublishStatus());
-        existingForm.setIsTemplate(updatedForm.getIsTemplate());
-        existingForm.setIsDeleted(updatedForm.getIsDeleted());
+        if (updatedForm.getIsTemplate() != null) {
+            existingForm.setIsTemplate(updatedForm.getIsTemplate());
+        }
+        if (updatedForm.getIsDeleted() != null) {
+            existingForm.setIsDeleted(updatedForm.getIsDeleted());
+        }
         existingForm.setLayout(updatedForm.getLayout());
         existingForm.setUpdatedOn(LocalDateTime.now());
         existingForm.setIsAnonymous(updatedForm.getIsAnonymous());
@@ -249,7 +271,9 @@ public class FormsService {
                         existingField.setPlaceHolder(updatedField.getPlaceHolder());
                         existingField.setInstruction(updatedField.getInstruction());
                         existingField.setOrdering(updatedField.getOrdering());
-                        existingForm.setIsDeleted(updatedField.getIsDeleted());
+                        if (updatedField.getIsDeleted() != null) {
+                            existingField.setIsDeleted(updatedField.getIsDeleted());
+                        }
                         existingField.setFieldDataType(updatedField.getFieldDataType());
                         existingField.setChoiceValue(updatedField.getChoiceValue());
                         existingField.setIsMandatory(updatedField.getIsMandatory());
@@ -543,13 +567,29 @@ public class FormsService {
     }
 
     public Page<Forms> getFormsWhereCompanyIdIsNull(int page, int size, Timeline timeline) {
-        LocalDateTime startDate = getStartDateFromTimeline(timeline);
-        Pageable pageable = PageRequest.of(page, size, Sort.by("createdOn").descending());
+        int safePage = Math.max(page, 0);
+        int safeSize = size > 0 ? size : 12;
+        LocalDateTime startDate = timeline == null ? null : getStartDateFromTimeline(timeline);
+        Pageable pageable = PageRequest.of(
+                safePage,
+                safeSize,
+                Sort.by("createdOn").descending().and(Sort.by("id").descending())
+        );
 
-        if (startDate != null) {
-            return formsRepository.findUnAssignFormsWithTimeline(startDate, pageable);
-        } else {
-            return formsRepository.findUnAssignForms(pageable);
+        // Super Admin assigns forms across tenants, so query unassigned forms without tenant scoping.
+        Session session = entityManager.unwrap(Session.class);
+        session.disableFilter("tenantFilter");
+        try {
+            if (startDate != null) {
+                return formsRepository.findUnAssignFormsWithTimeline(startDate, pageable);
+            } else {
+                return formsRepository.findUnAssignForms(pageable);
+            }
+        } finally {
+            String tenant = TenantContext.getCurrentTenant();
+            if (StringUtils.hasText(tenant)) {
+                session.enableFilter("tenantFilter").setParameter("tenantId", tenant);
+            }
         }
     }
     public Page<FormProjection> searchFormsByCompanyId(Long companyId, int page, int size, Timeline timeline) {
