@@ -80,14 +80,10 @@ public class FormsService {
             });
         }
 
-        // Single-company product: new platform services belong to BusinessSuite.
-        if (form.getCompanyId() == null || form.getCompanyId() == 0L) {
-            userCompanyRepository.findByCompanyIdentifier(
-                            com.mesh_suite.constant.shared.AppConstants.DEFAULT_COMPANY_IDENTIFIER)
-                    .ifPresent(company -> {
-                        form.setCompanyId(company.getId());
-                        form.setAssignDate(LocalDateTime.now());
-                    });
+        // Keep new forms unassigned so Super Admin can assign them to a company.
+        // Treat legacy 0 the same as null (unassigned).
+        if (form.getCompanyId() != null && form.getCompanyId() == 0L) {
+            form.setCompanyId(null);
         }
 
         Forms savedForm = formsRepository.save(form);
@@ -98,10 +94,11 @@ public class FormsService {
         Forms originalForm = formsRepository.findById(formId)
                 .orElseThrow(() -> new FormNotFoundException("Form not found with id: " + formId));
 
-        // Copy the original form
+        // Copy the original form — leave unassigned so it can be assigned to a company.
         Forms duplicatedForm = new Forms();
         duplicatedForm.setName(originalForm.getName() + "_Copy");
-        duplicatedForm.setCompanyId(0L);
+        duplicatedForm.setCompanyId(null);
+        duplicatedForm.setAssignDate(null);
         duplicatedForm.setUrl(""); // Reset URL for duplication
         duplicatedForm.setDescription(originalForm.getDescription());
         duplicatedForm.setServiceCategory(originalForm.getServiceCategory());
@@ -113,13 +110,6 @@ public class FormsService {
         duplicatedForm.setIsAnonymous(originalForm.getIsAnonymous());
         duplicatedForm.setRedirectUrl(originalForm.getRedirectUrl());
         duplicatedForm.setMultipleForms(originalForm.getMultipleForms());
-
-        userCompanyRepository.findByCompanyIdentifier(
-                        com.mesh_suite.constant.shared.AppConstants.DEFAULT_COMPANY_IDENTIFIER)
-                .ifPresent(company -> {
-                    duplicatedForm.setCompanyId(company.getId());
-                    duplicatedForm.setAssignDate(LocalDateTime.now());
-                });
 
         // Copy form sections and form fields
         for (FormSections originalSection : originalForm.getFormSections()) {

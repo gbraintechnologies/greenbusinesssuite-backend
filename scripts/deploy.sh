@@ -68,6 +68,14 @@ if ! grep -q '^AWS_ACCESS_KEY_ID=.\+' .env || ! grep -q '^AWS_SECRET_ACCESS_KEY=
   exit 1
 fi
 
+# Empty CI/shell exports must not override .env during compose interpolation.
+# appleboy/ssh-action with blank GitHub secrets previously wiped AWS keys in the container.
+for _aws_key in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_REGION AWS_BUCKET_NAME AWS_ENDPOINT; do
+  if [ -z "${!_aws_key:-}" ]; then
+    unset "$_aws_key"
+  fi
+done
+
 if [ "$PULL_IMAGES" = "true" ]; then
   compose pull --ignore-buildable 2>/dev/null || true
 fi

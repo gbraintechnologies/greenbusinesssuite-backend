@@ -99,10 +99,12 @@ public class FormsController {
             @Parameter(description = "Page size") @PathVariable(name = "page_size") Integer pageSize,
             @Parameter(description = "Timeline filter") @PathVariable(name = "timeline") Timeline timeline) {
 
-        Page<FormProjection> formsPage = formService.getForms(pageNumber - 1, pageSize, timeline);
+        // Accept both 1-based (admin) and 0-based (legacy portal) page indexes.
+        int pageIndex = pageNumber < 1 ? 0 : pageNumber - 1;
+        Page<FormProjection> formsPage = formService.getForms(pageIndex, pageSize, timeline);
 
         Paginate<FormProjection> response = new Paginate<>(
-                pageNumber,
+                Math.max(pageNumber, 1),
                 pageSize,
                 formsPage.getTotalElements(),
                 formsPage.getTotalPages(),
