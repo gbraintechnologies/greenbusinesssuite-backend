@@ -59,6 +59,7 @@ public class NotificationProcessor {
             switch (message.getMessageType()) {
                 case EMAIL -> notificationMessageService.sendEmail(new NotificationMessageDTO(message));
                 case SMS -> notificationMessageService.sendSms(new NotificationMessageDTO(message));
+                case WEB_PUSH -> notificationMessageService.sendWebPush(new NotificationMessageDTO(message));
                 default -> log.error("Unsupported message type for message ID: {}", message.getId());
             }
             log.info("Notification sent for message ID: {}", message.getId());

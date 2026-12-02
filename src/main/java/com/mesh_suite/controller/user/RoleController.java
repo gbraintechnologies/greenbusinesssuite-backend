@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.mesh_suite.domain.user.Permission;
 import com.mesh_suite.domain.user.Role;
 import com.mesh_suite.dto.Paginate;
 import com.mesh_suite.dto.request.RoleRequest;
@@ -27,6 +28,12 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class RoleController {
     private final RoleService roleService;
+
+    @Operation(summary = "List every permission, grouped by the caller into menu modules")
+    @GetMapping("/permissions")
+    public ResponseEntity<List<Permission>> listPermissions() {
+        return ResponseEntity.ok(roleService.listPermissions());
+    }
 
     @Operation(summary = "Create new Role and Permissions")
     @PostMapping("/permission/create")

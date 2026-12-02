@@ -21,6 +21,7 @@ import com.mesh_suite.integration.GreenAccountClient;
 import com.mesh_suite.integration.GreenAccountProfile;
 import com.mesh_suite.interceptor.TenantContext;
 import com.mesh_suite.security.JwtTokenProvider;
+import com.mesh_suite.security.PasswordPolicy;
 import com.mesh_suite.security.MasterTenantValidator;
 import com.mesh_suite.service.notify.EmailService;
 import com.mesh_suite.util.CodeGenerator;
@@ -223,6 +224,9 @@ public class AuthService {
             String rawPassword = isPrivilegedUser
                     ? codeGenerator.generateTemporaryPassword()
                     : registerRequest.getPassword();
+            if (!isPrivilegedUser) {
+                PasswordPolicy.require(rawPassword);
+            }
 
             String tenantId = StringUtils.hasText(companyTenant)
                     ? companyTenant

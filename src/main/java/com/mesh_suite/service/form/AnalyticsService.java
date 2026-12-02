@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -77,7 +78,7 @@ public class AnalyticsService {
                         .kpis(List.of(new KpiValue("Total businesses", geaTotal, false)))
                         .registered(namedCounts(geaProgramRecordRepository.countDistinctByRegisteredTypes(GENERAL_BUSINESS_TYPES)))
                         .gender(namedCounts(geaProgramRecordRepository.countDistinctByGenderTypes(GENERAL_BUSINESS_TYPES)))
-                        .regions(namedCounts(geaProgramRecordRepository.countDistinctByRegionTypes(GENERAL_BUSINESS_TYPES)))
+                        .regions(mergeRegions(namedCounts(geaProgramRecordRepository.countDistinctByRegionTypes(GENERAL_BUSINESS_TYPES))))
                         .sectors(namedCounts(geaProgramRecordRepository.countDistinctBySectorTypes(GENERAL_BUSINESS_TYPES)))
                         .disability(namedCounts(geaProgramRecordRepository.countDistinctByDisabilityTypes(GENERAL_BUSINESS_TYPES)))
                         .ownershipAge(namedCounts(geaProgramRecordRepository.countDistinctByAgeBandTypes(GENERAL_BUSINESS_TYPES)))
@@ -95,7 +96,7 @@ public class AnalyticsService {
                             new NamedCount("Non-registered", nonRegistered)
                     ))
                     .gender(namedCounts(businessProfileRepository.countByGender()))
-                    .regions(namedCounts(businessProfileRepository.countByAddress()))
+                    .regions(mergeRegions(namedCounts(businessProfileRepository.countByAddress())))
                     .sectors(namedCounts(businessProfileRepository.countBySector()))
                     .disability(List.of())
                     .ownershipAge(List.of())
@@ -121,7 +122,7 @@ public class AnalyticsService {
                     ))
                     .registered(namedCounts(geaProgramRecordRepository.countDistinctByRegistered(LOAN_GRANT, pid)))
                     .gender(namedCounts(geaProgramRecordRepository.countDistinctByGender(LOAN_GRANT, pid)))
-                    .regions(namedCounts(geaProgramRecordRepository.countDistinctByRegion(LOAN_GRANT, pid)))
+                    .regions(mergeRegions(namedCounts(geaProgramRecordRepository.countDistinctByRegion(LOAN_GRANT, pid))))
                     .sectors(namedCounts(geaProgramRecordRepository.countDistinctBySector(LOAN_GRANT, pid)))
                     .disability(namedCounts(geaProgramRecordRepository.countDistinctByDisability(LOAN_GRANT, pid)))
                     .age(namedCounts(geaProgramRecordRepository.countDistinctByAgeBand(LOAN_GRANT, pid)))
@@ -144,7 +145,7 @@ public class AnalyticsService {
                     ))
                     .registered(namedCounts(geaProgramRecordRepository.countDistinctByRegistered(TRAINING, pid)))
                     .gender(namedCounts(geaProgramRecordRepository.countDistinctByGender(TRAINING, pid)))
-                    .regions(namedCounts(geaProgramRecordRepository.countDistinctByRegion(TRAINING, pid)))
+                    .regions(mergeRegions(namedCounts(geaProgramRecordRepository.countDistinctByRegion(TRAINING, pid))))
                     .sectors(namedCounts(geaProgramRecordRepository.countDistinctBySector(TRAINING, pid)))
                     .disability(namedCounts(geaProgramRecordRepository.countDistinctByDisability(TRAINING, pid)))
                     .age(namedCounts(geaProgramRecordRepository.countDistinctByAgeBand(TRAINING, pid)))
@@ -176,7 +177,7 @@ public class AnalyticsService {
                     ))
                     .gender(namedCounts(businessProfileRepository.countByGender()))
                     .age(List.of())
-                    .regions(namedCounts(businessProfileRepository.countByAddress()))
+                    .regions(mergeRegions(namedCounts(businessProfileRepository.countByAddress())))
                     .sectors(namedCounts(businessProfileRepository.countBySector()))
                     .monthwise(monthwiseClients())
                     .build();
@@ -247,7 +248,58 @@ public class AnalyticsService {
             }
             counts.add(new NamedCount(label(row.getName()), toLongAmount(row.getValue())));
         }
+        if ("region".equals(dimension)) {
+            return mergeRegions(counts);
+        }
         return counts;
+    }
+
+    private List<NamedCount> mergeRegions(List<NamedCount> rows) {
+        Map<String, Long> merged = new LinkedHashMap<>();
+        for (NamedCount row : rows) {
+            String name = canonicalRegion(row.name());
+            if (name == null) {
+                continue;
+            }
+            merged.merge(name, row.value(), Long::sum);
+        }
+        List<NamedCount> result = new ArrayList<>();
+        merged.entrySet().stream()
+                .sorted((left, right) -> Long.compare(right.getValue(), left.getValue()))
+                .forEach(entry -> result.add(new NamedCount(entry.getKey(), entry.getValue())));
+        return result;
+    }
+
+    private String canonicalRegion(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String value = raw.trim();
+        if (value.isEmpty() || value.chars().anyMatch(Character::isDigit)) {
+            return null;
+        }
+        value = value.replaceAll("(?i)\\s+region\\s*$", "").replaceAll("\\s+", " ").trim();
+        String key = value.toLowerCase(Locale.ROOT).replace("-", "").replace(" ", "");
+        return switch (key) {
+            case "greateraccra", "accra" -> "Greater Accra";
+            case "savanna", "savannah" -> "Savannah";
+            case "uppereast" -> "Upper East";
+            case "upperwest" -> "Upper West";
+            case "northeast", "northereast" -> "North East";
+            case "bonoeast" -> "Bono East";
+            case "westernnorth" -> "Western North";
+            case "brongahafo" -> "Bono";
+            case "ashanti" -> "Ashanti";
+            case "ahafo" -> "Ahafo";
+            case "bono" -> "Bono";
+            case "central" -> "Central";
+            case "eastern" -> "Eastern";
+            case "northern" -> "Northern";
+            case "oti" -> "Oti";
+            case "volta" -> "Volta";
+            case "western" -> "Western";
+            default -> label(value);
+        };
     }
 
     private AnalyticsPayload cached(String key, Supplier<AnalyticsPayload> loader) {

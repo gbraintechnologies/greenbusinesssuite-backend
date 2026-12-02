@@ -24,6 +24,8 @@ public class UserCompanyMapper {
                 .companyAddress(dto.getCompanyAddress())
                 .companyDigitalAddress(dto.getCompanyDigitalAddress())
                 .industry(dto.getIndustry())
+                .country(dto.getCountry())
+                .region(dto.getRegion())
                 .companyMerchantMomoNumber(dto.getCompanyMerchantMomoNumber())
                 .companyBankName(dto.getCompanyBankName())
                 .taxId(dto.getTaxId())
@@ -183,6 +185,8 @@ public class UserCompanyMapper {
                 .buildStatus(entity.getBuildStatus())
                 .primaryContactName(entity.getPrimaryContactName())
                 .primaryContactEmail(entity.getPrimaryContactEmail())
+                .createdOn(entity.getCreatedOn() != null ? entity.getCreatedOn() : entity.getUpdatedOn())
+                .updatedOn(entity.getUpdatedOn())
                 .companyCode(entity.getCompanyCode())
                 .assignedFormIds(entity.getAssignedFormIds())
                 .build();

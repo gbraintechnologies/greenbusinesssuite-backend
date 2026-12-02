@@ -1,6 +1,5 @@
 package com.mesh_suite.controller.user;
 
-import com.mesh_suite.domain.user.Users;
 import com.mesh_suite.dto.request.ChangePasswordRequest;
 import com.mesh_suite.dto.request.LegacyUserWriteRequest;
 import com.mesh_suite.dto.request.PermissionIdsRequest;
@@ -39,20 +38,20 @@ public class UserController {
 
     @GetMapping("/me")
     @ResponseStatus(HttpStatus.OK)
-    public UserResponse getCurrentUser(@AuthenticationPrincipal UserDetails userDetails) {
-        return userService.getUserByEmail(userDetails.getUsername(), userDetails);
+    public UserResponse getCurrentUser(Authentication authentication) {
+        return userService.getAuthenticatedProfile(authentication);
     }
 
     @GetMapping("/authorities")
     @ResponseStatus(HttpStatus.OK)
-    public UserDetails getCurrentUser1(@AuthenticationPrincipal UserDetails userDetails) {
-        return userDetails;
+    public List<String> getCurrentUser1(Authentication authentication) {
+        return userService.authoritiesForAuthenticated(authentication);
     }
 
     @GetMapping("/me/permissions")
     @ResponseStatus(HttpStatus.OK)
-    public List<String> getCurrentUserPermissions(@AuthenticationPrincipal Users user) {
-        return userCompatibilityService.permissionNames(user.getId());
+    public List<String> getCurrentUserPermissions(Authentication authentication) {
+        return userService.permissionsForAuthenticated(authentication);
     }
 
     @GetMapping("/search_users/{word:.+}")
@@ -110,11 +109,8 @@ public class UserController {
     @PostMapping({"/current_logged_in", "/current_logged_in/"})
     public ResponseEntity<UserResponse> currentLoggedIn(
             @RequestParam(required = false) String token,
-            @AuthenticationPrincipal Users user) {
-        if (user == null || user.getEmail() == null) {
-            throw new UnAuthenticatedException("Authentication required");
-        }
-        return ResponseEntity.ok(userService.getUserByEmail(user.getEmail(), user));
+            Authentication authentication) {
+        return ResponseEntity.ok(userService.getAuthenticatedProfile(authentication));
     }
 
     @GetMapping("/{id}")

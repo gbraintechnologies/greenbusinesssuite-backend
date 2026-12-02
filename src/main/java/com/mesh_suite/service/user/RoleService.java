@@ -14,16 +14,18 @@ import com.mesh_suite.interceptor.TenantContext;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Sort;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.Set;
@@ -36,10 +38,20 @@ public class RoleService {
     private final RoleRepository RoleRepository;
     private final PermissionRepository permissionRepository;
 
+    public List<Permission> listPermissions() {
+        return permissionRepository.findAll(Sort.by(Sort.Order.asc("module"), Sort.Order.asc("action")));
+    }
+
     @Transactional
     public Long createRoleWithPermissions(RoleRequest request) {
         if (request.getPermissions() == null || request.getPermissions().isEmpty()) {
             throw new BadRequestException("At least one permission is required");
+        }
+        if (request.getRoleName() == null || request.getRoleName().isBlank()) {
+            throw new BadRequestException("Role name is required");
+        }
+        if (!RoleRepository.findAllByNormalizedRoleName(request.getRoleName()).isEmpty()) {
+            throw new BadRequestException("A role named " + request.getRoleName().trim() + " already exists");
         }
         // Create or get existing permissions
         Set<Permission> permissions = request.getPermissions().stream()
@@ -90,7 +102,12 @@ public class RoleService {
 
         // Update basic role info
         if (request.getRoleName() != null && !request.getRoleName().isBlank()) {
-            role.setRoleName(request.getRoleName());
+            boolean taken = RoleRepository.findAllByNormalizedRoleName(request.getRoleName()).stream()
+                    .anyMatch(existing -> !existing.getId().equals(roleId));
+            if (taken) {
+                throw new BadRequestException("A role named " + request.getRoleName().trim() + " already exists");
+            }
+            role.setRoleName(request.getRoleName().trim());
         }
         if (request.getDescription() != null) {
             role.setDescription(request.getDescription());
@@ -161,16 +178,31 @@ public class RoleService {
     }
 
     public Paginate<Role> getAllRoles(int page, int size) {
-        Page<Role> roles = RoleRepository.findAll(PageRequest.of(page, size, Sort.by("roleName")));
+        List<Role> roles = RoleRepository.findAll(Sort.by(Sort.Order.asc("id")));
+        Map<String, Role> unique = new LinkedHashMap<>();
+        for (Role role : roles) {
+            String key = role.getRoleName() == null
+                    ? ""
+                    : role.getRoleName().trim().toLowerCase(Locale.ROOT);
+            unique.putIfAbsent(key, role);
+        }
+        List<Role> all = new ArrayList<>(unique.values());
+        all.sort(Comparator.comparing(
+                role -> role.getRoleName() == null ? "" : role.getRoleName(),
+                String.CASE_INSENSITIVE_ORDER));
+
+        int safeSize = Math.max(size, 1);
+        int from = Math.min(Math.max(page, 0) * safeSize, all.size());
+        int to = Math.min(from + safeSize, all.size());
+        int totalPages = all.isEmpty() ? 0 : (int) Math.ceil(all.size() / (double) safeSize);
 
         return new Paginate<>(
-                roles.getNumber(),
-                roles.getSize(),
-                roles.getTotalElements(),
-                roles.getTotalPages(),
-                roles.getContent()
+                page,
+                safeSize,
+                all.size(),
+                totalPages,
+                all.subList(from, to)
         );
-
     }
 
     public Role getRoleById(Long id) {

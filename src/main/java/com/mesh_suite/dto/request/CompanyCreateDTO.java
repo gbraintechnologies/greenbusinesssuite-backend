@@ -36,6 +36,12 @@ public class CompanyCreateDTO {
     private String companyAddress;
     private String companyDigitalAddress;
     private String industry;
+    private String country;
+    private String region;
+    private String adminFirstName;
+    private String adminLastName;
+    private String adminEmail;
+    private String adminPhone;
     private String companyMerchantMomoNumber;
     private String companyBankName;
     private String taxId;

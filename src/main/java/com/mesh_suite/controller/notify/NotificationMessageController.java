@@ -60,6 +60,13 @@ public class NotificationMessageController {
         return ResponseEntity.ok(emailId);
     }
 
+    @Operation(summary = "Send a web push notification")
+    @PostMapping("/web-push/push")
+    public ResponseEntity<Long> sendWebPush(@RequestBody NotificationMessageDTO push) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(notificationMessageService.sendWebPush(push));
+    }
+
     @Operation(summary = "Send an SMS notification")
     @PostMapping("/sms/push")
     public ResponseEntity<Long> sendSms(@RequestBody NotificationMessageDTO sms) {

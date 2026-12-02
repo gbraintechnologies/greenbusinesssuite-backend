@@ -8,9 +8,11 @@ import com.mesh_suite.domain.company.CategorySpecificModule;
 import com.mesh_suite.domain.company.Module;
 import com.mesh_suite.dto.CategorySetupDTO;
 import com.mesh_suite.dto.CategorySpecificModuleDTO;
+import com.mesh_suite.exception.DuplicateResourceException;
 import com.mesh_suite.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Optional;
@@ -32,6 +34,17 @@ public class CategorySetupService {
 
     @Transactional
     public Long createCategory(CategorySetup categorySetup) {
+        if (categorySetup == null || !StringUtils.hasText(categorySetup.getCategoryName())) {
+            throw new IllegalArgumentException("Category name is required");
+        }
+        String name = categorySetup.getCategoryName().trim();
+        if (categorySetupRepository.existsByCategoryNameIgnoreCase(name)) {
+            throw new DuplicateResourceException("A category named \"" + name + "\" already exists");
+        }
+        if (categorySetup.getId() != null && categorySetup.getId() <= 0) {
+            categorySetup.setId(null);
+        }
+        categorySetup.setCategoryName(name);
         return categorySetupRepository.save(categorySetup).getId();
     }
 

@@ -17,7 +17,8 @@ public class CodeGenerator {
     private static final int TEMP_PASSWORD_LENGTH = 10;
 
     public String generateTemporaryPassword() {
-        return generateRandomString(PASSWORD_CHARS, TEMP_PASSWORD_LENGTH);
+        // Guaranteed classes so emailed temporary passwords meet the password standard.
+        return generateRandomString(PASSWORD_CHARS, TEMP_PASSWORD_LENGTH) + "aA1!";
     }
 
     public String generateVerificationCode() {

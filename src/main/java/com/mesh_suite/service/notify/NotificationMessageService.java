@@ -61,6 +61,9 @@ public class NotificationMessageService {
 
     @Transactional
     public Long sendSms(NotificationMessageDTO sms) {
+        if (sms != null && sms.getBody() != null && sms.getBody().length() > 160) {
+            throw new IllegalArgumentException("SMS messages are limited to 160 characters");
+        }
         log.info("Processing SMS notification for sender: {}", sms.getSender());
 
         // Retrieve existing NotificationMessage or create a new one
@@ -105,6 +108,26 @@ public class NotificationMessageService {
 
         log.info("SMS processing completed for ID: {}", smsId);*/
         return smsId;
+    }
+
+    @Transactional
+    public Long sendWebPush(NotificationMessageDTO push) {
+        log.info("Processing web push notification for sender: {}", push.getSender());
+        NotificationMessage message = Optional.ofNullable(push.getId())
+                .flatMap(notifyMsgRepo::findById)
+                .orElseGet(() -> {
+                    NotificationMessage created = new NotificationMessage(push);
+                    created.setMessageType(MessageType.WEB_PUSH);
+                    created.setTimesSent(0);
+                    created.setTriggerTime(setNextTriggerTime(created.getTriggerTime(), created.getRecurringType()));
+                    return created;
+                });
+        message.setMessageType(MessageType.WEB_PUSH);
+        int timesSent = Optional.ofNullable(message.getTimesSent()).orElse(0) + 1;
+        message.setTimesSent(timesSent);
+        int totalRecipients = Optional.ofNullable(message.getRecipients()).map(List::size).orElse(0);
+        message.setTotalRecipients(totalRecipients);
+        return notifyMsgRepo.save(message).getId();
     }
 
     @Transactional

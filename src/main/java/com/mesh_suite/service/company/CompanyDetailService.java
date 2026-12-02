@@ -89,7 +89,7 @@ public class CompanyDetailService {
         // Run after flush so a admin-provision failure cannot roll back company creation.
         boolean emailSent = false;
         try {
-            emailSent = provisionPrimaryContactAdmin(company);
+            emailSent = provisionPrimaryContactAdmin(company, request);
         } catch (Exception e) {
             log.error("Primary contact provisioning failed for company {}: ", company.getId(), e);
         }
@@ -106,8 +106,8 @@ public class CompanyDetailService {
      * and emails them the company identifier + temporary password.
      * @return true when a registration email was sent
      */
-    private boolean provisionPrimaryContactAdmin(UserCompany company) {
-        String email = company.getPrimaryContactEmail();
+    private boolean provisionPrimaryContactAdmin(UserCompany company, CompanyCreateDTO request) {
+        String email = firstText(request.getAdminEmail(), company.getPrimaryContactEmail());
         if (!StringUtils.hasText(email)) {
             log.warn("Skipping registration email — company {} has no primary contact email", company.getId());
             return false;
@@ -140,14 +140,17 @@ public class CompanyDetailService {
 
             String rawPassword = codeGenerator.generateTemporaryPassword();
             String[] nameParts = splitContactName(company.getPrimaryContactName());
+            String firstName = firstText(request.getAdminFirstName(), nameParts[0]);
+            String lastName = firstText(request.getAdminLastName(), nameParts[1]);
+            String phone = firstText(request.getAdminPhone(), company.getPrimaryContactPhoneNumber());
 
             Users admin = Users.builder()
-                    .firstName(nameParts[0])
-                    .lastName(nameParts[1])
+                    .firstName(firstName)
+                    .lastName(lastName)
                     .username(email.trim())
                     .email(email.trim())
                     .password(passwordEncoder.encode(rawPassword))
-                    .phoneNumber(company.getPrimaryContactPhoneNumber())
+                    .phoneNumber(phone)
                     .profileImage("")
                     .status(UserStatus.ACTIVE)
                     .roleName("ADMIN")
@@ -176,6 +179,13 @@ public class CompanyDetailService {
             log.error("Failed to provision primary contact admin for company {}: ", company.getId(), e);
             return false;
         }
+    }
+
+    private String firstText(String preferred, String fallback) {
+        if (StringUtils.hasText(preferred)) {
+            return preferred.trim();
+        }
+        return fallback;
     }
 
     private String[] splitContactName(String fullName) {

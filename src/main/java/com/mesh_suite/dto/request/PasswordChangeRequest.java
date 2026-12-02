@@ -1,7 +1,9 @@
 package com.mesh_suite.dto.request;
 
+import com.mesh_suite.security.PasswordPolicy;
+
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -17,7 +19,7 @@ public class PasswordChangeRequest {
     private String oldPassword;
 
     @NotBlank(message = "New password is required")
-    @Size(min = 4, message = "Password must be at least 4 characters")
+    @Pattern(regexp = PasswordPolicy.REGEX, message = PasswordPolicy.MESSAGE)
     private String newPassword;
 
     @NotBlank(message = "Confirm password is required")

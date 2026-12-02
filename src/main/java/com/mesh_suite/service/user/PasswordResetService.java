@@ -10,6 +10,7 @@ import com.mesh_suite.dto.response.MessageResponse;
 import com.mesh_suite.exception.ResourceNotFoundException;
 import com.mesh_suite.integration.GreenAccountClient;
 import com.mesh_suite.exception.UnAuthenticatedException;
+import com.mesh_suite.security.PasswordPolicy;
 import com.mesh_suite.service.notify.EmailService;
 import com.mesh_suite.util.CodeGenerator;
 import lombok.RequiredArgsConstructor;
@@ -71,6 +72,7 @@ public class PasswordResetService {
         }
 
         Users user = resetToken.getUser();
+        PasswordPolicy.require(request.getNewPassword());
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
 
         userRepository.save(user);

@@ -9,4 +9,6 @@ import java.util.List;
 @Repository
 public interface CategorySetupRepository extends JpaRepository<CategorySetup, Long> {
     List<CategorySetup> findByCategoryNameContainingIgnoreCase(String categoryName);
+
+    boolean existsByCategoryNameIgnoreCase(String categoryName);
 }

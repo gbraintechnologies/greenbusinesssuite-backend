@@ -44,6 +44,24 @@ public interface UserRepository extends JpaRepository<Users, Long>, JpaSpecifica
 
     Optional<Users> findByEmailIgnoreCase(String email);
 
+    @Query("SELECT u FROM Users u WHERE LOWER(u.email) = LOWER(:email)")
+    List<Users> findAllByEmailIgnoreCase(@Param("email") String email);
+
+    @Query("""
+            SELECT DISTINCT p.name FROM Users u
+            JOIN u.role r
+            JOIN r.permissions p
+            WHERE u.id = :userId
+            """)
+    List<String> findRolePermissionNames(@Param("userId") Long userId);
+
+    @Query("""
+            SELECT DISTINCT p.name FROM Users u
+            JOIN u.directPermissions p
+            WHERE u.id = :userId
+            """)
+    List<String> findDirectPermissionNames(@Param("userId") Long userId);
+
     long countByStatus(UserStatus status);
 
     @Query("SELECT COUNT(u) FROM Users u WHERE u.createdOn >= :from")

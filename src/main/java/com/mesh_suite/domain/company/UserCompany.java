@@ -58,6 +58,12 @@ public class UserCompany {
     @Column(name = "industry")
     private String industry;
 
+    @Column(name = "country")
+    private String country;
+
+    @Column(name = "region")
+    private String region;
+
     @Column(name = "company_merchant_momo_number")
     private String companyMerchantMomoNumber;
 

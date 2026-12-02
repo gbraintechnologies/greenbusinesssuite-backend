@@ -1,7 +1,10 @@
 package com.mesh_suite.dto.response;
 
 import java.sql.Time;
+import java.time.ZonedDateTime;
 import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.mesh_suite.constant.company.BuildStatus;
@@ -56,6 +59,12 @@ public class CompanyResponseDTO {
 
     private String smsSenderId;
 
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
+    private ZonedDateTime createdOn;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
+    private ZonedDateTime updatedOn;
+
     private List<CustomFieldValueView> companyCustomValues;
 
     @JsonProperty("company_name")
@@ -106,6 +115,16 @@ public class CompanyResponseDTO {
     @JsonProperty("company_sms_sender_id")
     public String getCompany_sms_sender_id() {
         return smsSenderId;
+    }
+
+    @JsonProperty("created_on")
+    public ZonedDateTime getCreated_on() {
+        return createdOn;
+    }
+
+    @JsonProperty("updated_on")
+    public ZonedDateTime getUpdated_on() {
+        return updatedOn;
     }
 
     @JsonProperty("company_custom_values")
