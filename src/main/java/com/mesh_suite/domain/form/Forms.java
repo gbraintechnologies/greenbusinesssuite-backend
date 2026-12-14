@@ -48,6 +48,9 @@ public class Forms implements Serializable {
     @Column(name = "service_category", length = 120)
     private String serviceCategory;
 
+    @Column(name = "thumbnail_url", length = 2048)
+    private String thumbnailUrl;
+
     @Column(name = "form_instruction")
     private String formInstruction;
 

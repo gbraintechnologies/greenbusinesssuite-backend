@@ -219,6 +219,7 @@ public class FormsService {
         existingForm.setUrl(updatedForm.getUrl());
         existingForm.setDescription(updatedForm.getDescription());
         existingForm.setServiceCategory(updatedForm.getServiceCategory());
+        existingForm.setThumbnailUrl(updatedForm.getThumbnailUrl());
         existingForm.setFormInstruction(updatedForm.getFormInstruction());
         existingForm.setUserMandatory(updatedForm.getUserMandatory());
         existingForm.setDeadline(updatedForm.getDeadline());
@@ -298,8 +299,17 @@ public class FormsService {
         return formsRepository.save(existingForm);
     }
     public Forms getFormsById(Long formId) {
-        return formsRepository.findById(formId)
-                .orElseThrow(() -> new FormNotFoundException("Form not found with ID: " + formId));
+        Session session = entityManager.unwrap(Session.class);
+        session.disableFilter("tenantFilter");
+        try {
+            return formsRepository.findById(formId)
+                    .orElseThrow(() -> new FormNotFoundException("Form not found with ID: " + formId));
+        } finally {
+            String tenant = TenantContext.getCurrentTenant();
+            if (StringUtils.hasText(tenant)) {
+                session.enableFilter("tenantFilter").setParameter("tenantId", tenant);
+            }
+        }
     }
     public Forms getPublishedFormById(Long formId) {
         Forms form = formsRepository.findByIdAndPublishStatus(formId, FormUtils.PublishStatus.PUBLISHED)
@@ -595,12 +605,23 @@ public class FormsService {
     public Page<FormProjection> searchFormsByCompanyId(Long companyId, int page, int size, Timeline timeline) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdOn").descending());
 
-        return (timeline == null || timeline == Timeline.ALL)
-                ? formsRepository.findByCompanyIdAndNotDeleted(companyId, pageable)
-                : formsRepository.findByCompanyIdAndCreatedOnAfterAndNotDeleted(
-                companyId,
-                TimelineFilter.calculateStartDate(timeline),
-                pageable);
+        // Assigned forms are created by platform admins and read by company admins,
+        // so this lookup cannot be limited to the caller's tenant.
+        Session session = entityManager.unwrap(Session.class);
+        session.disableFilter("tenantFilter");
+        try {
+            return (timeline == null || timeline == Timeline.ALL)
+                    ? formsRepository.findByCompanyIdAndNotDeleted(companyId, pageable)
+                    : formsRepository.findByCompanyIdAndCreatedOnAfterAndNotDeleted(
+                    companyId,
+                    TimelineFilter.calculateStartDate(timeline),
+                    pageable);
+        } finally {
+            String tenant = TenantContext.getCurrentTenant();
+            if (StringUtils.hasText(tenant)) {
+                session.enableFilter("tenantFilter").setParameter("tenantId", tenant);
+            }
+        }
     }
 
 

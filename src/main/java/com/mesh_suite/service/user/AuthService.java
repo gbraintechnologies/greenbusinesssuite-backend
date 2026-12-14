@@ -14,6 +14,7 @@ import com.mesh_suite.dto.request.RefreshTokenRequest;
 import com.mesh_suite.dto.request.RegisterRequest;
 import com.mesh_suite.dto.response.JwtResponse;
 import com.mesh_suite.dto.response.MessageResponse;
+import com.mesh_suite.exception.BadRequestException;
 import com.mesh_suite.exception.DuplicateResourceException;
 import com.mesh_suite.exception.ResourceNotFoundException;
 import com.mesh_suite.exception.TokenRefreshException;
@@ -242,10 +243,12 @@ public class AuthService {
                     .role(userRole)
                     .companyIdentifier(tenantId)
                     .tenantId(tenantId)
-                    .profileImage(registerRequest.getProfile_image())
+                    .profileImage(StringUtils.hasText(registerRequest.getProfile_image())
+                            ? registerRequest.getProfile_image()
+                            : "")
                     .phoneNumber(registerRequest.getPhone())
                     .status(registerRequest.getStatus() != null ? registerRequest.getStatus() : UserStatus.ACTIVE)
-                    .isVerified(isPrivilegedUser) // auto-verified
+                    .isVerified(true)
                     .enabled(true)
                     .createdOn(LocalDateTime.now())
                     .build();
@@ -272,7 +275,7 @@ public class AuthService {
                 log.error("Failed to send registration email for user {}: {}", user.getEmail(), emailEx.getMessage(), emailEx);
                 return new MessageResponse("User registered successfully, but email sending failed. Please contact support for assistance.");
             }
-        } catch (DuplicateResourceException e) {
+        } catch (DuplicateResourceException | BadRequestException e) {
             throw e;
         } catch (DataIntegrityViolationException e) {
             log.error("Registration failed: {}", e.getMessage(), e);

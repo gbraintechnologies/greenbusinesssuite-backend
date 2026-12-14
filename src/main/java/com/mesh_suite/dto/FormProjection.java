@@ -11,6 +11,8 @@ public interface FormProjection {
     Long getCompanyId();
     String getUrl();
     String getDescription();
+    String getServiceCategory();
+    String getThumbnailUrl();
     String getFormInstruction();
     Boolean getUserMandatory();
     @JsonFormat(shape = JsonFormat.Shape.STRING)
